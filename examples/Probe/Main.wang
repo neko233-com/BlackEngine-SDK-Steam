@@ -1,0 +1,36 @@
+import steam;
+
+@Version("1")
+
+fn AppId(text: string) -> int64 {
+    if (text.Len() < 1 || text.Len() > 10) { return 0; }
+    var id: int64 = 0;
+    var i: int32 = 0;
+    while (i < text.Len()) {
+        let digit = "0123456789".IndexOf(text.Substr(i, 1));
+        if (digit < 0) { return 0; }
+        id = id * 10 + digit;
+        i += 1;
+    }
+    return id;
+}
+
+fn main() -> int32 {
+    let args = Os.Args();
+    if (args.Len() != 1) {
+        Io.Println("Expected a decimal Steam App ID.");
+        return 2;
+    }
+    let client = steam.NewClient();
+    let result = client.Initialize(AppId(args.Get(0)));
+    if (result != "ok") {
+        Io.Println(result + " initResult=" + ToString(client.initResult));
+        return 1;
+    }
+    let pumped = client.RunCallbacks();
+    let overlay = client.OverlayStatus();
+    Io.Println("appId=" + ToString(client.appId) + " overlay=" + overlay);
+    let stopped = client.Shutdown();
+    if (!pumped || !stopped || overlay == "utils_unavailable") { return 1; }
+    return 0;
+}

@@ -1,0 +1,5 @@
+[package]
+name = "blackengine-sdk-steam"
+version = "0.1.0"
+entry = "src/Lib.wang"
+description = "Optional desktop Steamworks client bindings for Wang games"

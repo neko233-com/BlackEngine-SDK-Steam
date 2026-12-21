@@ -1,0 +1,60 @@
+// The caller owns a single Client on the game main thread.
+@Version("1")
+
+pub interface Driver {
+    fn InitFlat() -> int32;
+    fn ReadAppId() -> int64;
+    fn OverlayEnabled() -> int64;
+    fn Pump();
+    fn Stop();
+}
+
+pub class Client {
+    driver: Driver;
+    appId: int64;
+    initResult: int32;
+
+    fn IsReady() -> bool {
+        return self.appId > 0;
+    }
+
+    // App IDs are unsigned 32-bit values. Valve reserves zero as k_uAppIdInvalid.
+    fn Initialize(expectedAppId: int64) -> string {
+        if (self.IsReady()) { return "already_initialized"; }
+        self.initResult = -1;
+        if (expectedAppId <= 0 || expectedAppId > 4294967295) { return "invalid_app_id"; }
+        self.initResult = self.driver.InitFlat();
+        if (self.initResult != 0) { return "init_failed"; }
+        let actual = self.driver.ReadAppId();
+        if (actual != expectedAppId) {
+            self.driver.Stop();
+            if (actual < 0) { return "utils_unavailable"; }
+            return "app_id_mismatch";
+        }
+        self.appId = actual;
+        return "ok";
+    }
+
+    // Returns false without entering the SDK if the host has no live session.
+    fn RunCallbacks() -> bool {
+        if (!self.IsReady()) { return false; }
+        self.driver.Pump();
+        return true;
+    }
+
+    // Distinguish unavailable utility interface from a disabled overlay.
+    fn OverlayStatus() -> string {
+        if (!self.IsReady()) { return "not_initialized"; }
+        let enabled = self.driver.OverlayEnabled();
+        if (enabled < 0) { return "utils_unavailable"; }
+        if (enabled == 0) { return "disabled"; }
+        return "enabled";
+    }
+
+    fn Shutdown() -> bool {
+        if (!self.IsReady()) { return false; }
+        self.appId = 0;
+        self.driver.Stop();
+        return true;
+    }
+}

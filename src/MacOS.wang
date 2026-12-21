@@ -1,0 +1,35 @@
+import "Client.wang" as steam;
+
+extern "libsteam_api.dylib" {
+    fn SteamAPI_InitFlat(errorMessage: ptr) -> int32;
+    fn SteamAPI_SteamUtils_v010() -> ptr;
+    fn SteamAPI_ISteamUtils_GetAppID(utils: ptr) -> uint32;
+    fn SteamAPI_ISteamUtils_IsOverlayEnabled(utils: ptr) -> uint8;
+    fn SteamAPI_RunCallbacks();
+    fn SteamAPI_Shutdown();
+}
+
+@Version("1")
+class Desktop implements steam.Driver {
+    fn InitFlat() -> int32 {
+        return SteamAPI_InitFlat(Ptr.Null());
+    }
+    fn ReadAppId() -> int64 {
+        let utils = SteamAPI_SteamUtils_v010();
+        if (Ptr.IsNull(utils)) { return -1; }
+        let id = SteamAPI_ISteamUtils_GetAppID(utils);
+        return id as int64;
+    }
+    fn OverlayEnabled() -> int64 {
+        let utils = SteamAPI_SteamUtils_v010();
+        if (Ptr.IsNull(utils)) { return -1; }
+        let enabled = SteamAPI_ISteamUtils_IsOverlayEnabled(utils);
+        return enabled as int64;
+    }
+    fn Pump() { SteamAPI_RunCallbacks(); }
+    fn Stop() { SteamAPI_Shutdown(); }
+}
+
+pub fn NewClient() -> steam.Client {
+    return new steam.Client { driver: new Desktop {}, appId: 0, initResult: -1 };
+}

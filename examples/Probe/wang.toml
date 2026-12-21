@@ -1,0 +1,7 @@
+[package]
+name = "steam-probe"
+version = "0.1.0"
+entry = "Main.wang"
+
+[dependencies]
+steam = { path = "../.." }

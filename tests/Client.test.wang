@@ -1,0 +1,21 @@
+import "Cases.wang" as cases;
+
+@Version("1")
+
+@Test
+fn Lifecycle() { cases.CheckLifecycle(); }
+
+@Test
+fn WrongApp() { cases.CheckWrongApp(); }
+
+@Test
+fn MissingUtils() { cases.CheckMissingUtils(); }
+
+@Test
+fn InitFailure() { cases.CheckInitFailure(); }
+
+@Test
+fn AppIdRange() { cases.CheckAppIdRange(); }
+
+@Test
+fn DesktopGuard() { cases.CheckDesktopGuard(); }

@@ -1,0 +1,16 @@
+import "Client.wang" as session;
+import "MacOS.wang" as mac;
+import "Linux.wang" as linux;
+import "Windows.wang" as windows;
+
+@Version("1")
+
+pub fn NewClient() -> session.Client {
+    let platform = Json.AsString(Json.Get(Sys.OsPlatform(), "value"));
+    if (platform == "macos") { return mac.NewClient(); }
+    if (platform == "windows") { return windows.NewClient(); }
+    if (platform != "linux") {
+        Panic("platform: backend Steam not available in this build: " + platform);
+    }
+    return linux.NewClient();
+}

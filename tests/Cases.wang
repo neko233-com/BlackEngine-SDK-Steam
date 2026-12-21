@@ -1,0 +1,117 @@
+import "../src/Lib.wang" as desktop;
+import "../src/Client.wang" as steam;
+
+@Version("1")
+
+// A strict recorder. An unsolicited pump, double init or duplicate shutdown
+// fails immediately. Retrying a rejected session proves cleanup happened.
+class Recorder implements steam.Driver {
+    active: bool;
+    code: int32;
+    id: int64;
+    overlay: int64;
+    pumps: int64;
+
+    fn InitFlat() -> int32 {
+        Assert(!self.active);
+        self.active = self.code == 0;
+        return self.code;
+    }
+    fn ReadAppId() -> int64 {
+        Assert(self.active);
+        return self.id;
+    }
+    fn OverlayEnabled() -> int64 {
+        Assert(self.active);
+        if (self.pumps > 0) { return 1; }
+        return self.overlay;
+    }
+    fn Pump() {
+        Assert(self.active);
+        self.pumps += 1;
+    }
+    fn Stop() {
+        Assert(self.active);
+        self.active = false;
+        self.pumps = 0;
+    }
+}
+
+fn Fixture(result: int32, id: int64, overlay: int64) -> steam.Client {
+    let driver = new Recorder { active: false, code: result, id: id, overlay: overlay, pumps: 0 };
+    return new steam.Client { driver: driver, appId: 0, initResult: -1 };
+}
+
+pub fn CheckLifecycle() {
+    let client = Fixture(0, 123, 0);
+    Assert(!client.IsReady());
+    Assert(!client.RunCallbacks());
+    AssertEq(client.OverlayStatus(), "not_initialized");
+    Assert(!client.Shutdown());
+    AssertEq(client.Initialize(123), "ok");
+    Assert(client.IsReady());
+    AssertEq(client.appId, 123);
+    AssertEq(client.initResult, 0);
+    AssertEq(client.Initialize(124), "already_initialized");
+    AssertEq(client.OverlayStatus(), "disabled");
+    Assert(client.RunCallbacks());
+    AssertEq(client.OverlayStatus(), "enabled");
+    Assert(client.Shutdown());
+    AssertEq(client.appId, 0);
+    Assert(!client.Shutdown());
+    Assert(!client.RunCallbacks());
+    AssertEq(client.Initialize(123), "ok");
+    AssertEq(client.OverlayStatus(), "disabled");
+    Assert(client.Shutdown());
+}
+
+pub fn CheckWrongApp() {
+    let client = Fixture(0, 123, 0);
+    AssertEq(client.Initialize(124), "app_id_mismatch");
+    Assert(!client.RunCallbacks());
+    Assert(!client.Shutdown());
+    AssertEq(client.Initialize(123), "ok");
+    Assert(client.Shutdown());
+}
+
+pub fn CheckMissingUtils() {
+    let client = Fixture(0, -1, 0);
+    AssertEq(client.Initialize(123), "utils_unavailable");
+    AssertEq(client.Initialize(123), "utils_unavailable");
+    Assert(!client.IsReady());
+    let other = Fixture(0, 123, -1);
+    AssertEq(other.Initialize(123), "ok");
+    AssertEq(other.OverlayStatus(), "utils_unavailable");
+    Assert(other.Shutdown());
+}
+
+pub fn CheckInitFailure() {
+    let client = Fixture(2, 123, 0);
+    AssertEq(client.Initialize(123), "init_failed");
+    AssertEq(client.initResult, 2);
+    AssertEq(client.appId, 0);
+    Assert(!client.RunCallbacks());
+    AssertEq(client.OverlayStatus(), "not_initialized");
+    Assert(!client.Shutdown());
+}
+
+pub fn CheckAppIdRange() {
+    let client = Fixture(0, 4294967295, 1);
+    AssertEq(client.Initialize(-1), "invalid_app_id");
+    AssertEq(client.Initialize(0), "invalid_app_id");
+    AssertEq(client.Initialize(4294967296), "invalid_app_id");
+    AssertEq(client.initResult, -1);
+    AssertEq(client.Initialize(4294967295), "ok");
+    AssertEq(client.appId, 4294967295);
+    Assert(client.Shutdown());
+}
+
+pub fn CheckDesktopGuard() {
+    let client = desktop.NewClient();
+    AssertEq(client.Initialize(0), "invalid_app_id");
+    AssertEq(client.initResult, -1);
+    Assert(!client.IsReady());
+    AssertEq(client.OverlayStatus(), "not_initialized");
+    Assert(!client.RunCallbacks());
+    Assert(!client.Shutdown());
+}

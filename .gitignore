@@ -1,0 +1,8 @@
+/build/
+.wang/
+.DS_Store
+steam_appid.txt
+steam_api*.dll
+libsteam_api.*
+steamworks_sdk/
+sdk/
