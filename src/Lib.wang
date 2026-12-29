@@ -6,7 +6,7 @@ import "Windows.wang" as windows;
 @Version("1")
 
 pub fn NewClient() -> session.Client {
-    let platform = Json.AsString(Json.Get(Sys.OsPlatform(), "value"));
+    const platform = Json.AsString(Json.Get(Sys.OsPlatform(), "value"));
     if (platform == "macos") { return mac.NewClient(); }
     if (platform == "windows") { return windows.NewClient(); }
     if (platform != "linux") {

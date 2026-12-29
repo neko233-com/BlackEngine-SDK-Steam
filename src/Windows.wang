@@ -15,15 +15,15 @@ class Desktop implements steam.Driver {
         return SteamAPI_InitFlat(Ptr.Null());
     }
     fn ReadAppId() -> int64 {
-        let utils = SteamAPI_SteamUtils_v010();
+        const utils = SteamAPI_SteamUtils_v010();
         if (Ptr.IsNull(utils)) { return -1; }
-        let id = SteamAPI_ISteamUtils_GetAppID(utils);
+        const id = SteamAPI_ISteamUtils_GetAppID(utils);
         return id as int64;
     }
     fn OverlayEnabled() -> int64 {
-        let utils = SteamAPI_SteamUtils_v010();
+        const utils = SteamAPI_SteamUtils_v010();
         if (Ptr.IsNull(utils)) { return -1; }
-        let enabled = SteamAPI_ISteamUtils_IsOverlayEnabled(utils);
+        const enabled = SteamAPI_ISteamUtils_IsOverlayEnabled(utils);
         return enabled as int64;
     }
     fn Pump() { SteamAPI_RunCallbacks(); }

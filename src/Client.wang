@@ -25,7 +25,7 @@ pub class Client {
         if (expectedAppId <= 0 || expectedAppId > 4294967295) { return "invalid_app_id"; }
         self.initResult = self.driver.InitFlat();
         if (self.initResult != 0) { return "init_failed"; }
-        let actual = self.driver.ReadAppId();
+        const actual = self.driver.ReadAppId();
         if (actual != expectedAppId) {
             self.driver.Stop();
             if (actual < 0) { return "utils_unavailable"; }
@@ -45,7 +45,7 @@ pub class Client {
     // Distinguish unavailable utility interface from a disabled overlay.
     fn OverlayStatus() -> string {
         if (!self.IsReady()) { return "not_initialized"; }
-        let enabled = self.driver.OverlayEnabled();
+        const enabled = self.driver.OverlayEnabled();
         if (enabled < 0) { return "utils_unavailable"; }
         if (enabled == 0) { return "disabled"; }
         return "enabled";

@@ -38,12 +38,12 @@ class Recorder implements steam.Driver {
 }
 
 fn Fixture(result: int32, id: int64, overlay: int64) -> steam.Client {
-    let driver = new Recorder { active: false, code: result, id: id, overlay: overlay, pumps: 0 };
+    const driver = new Recorder { active: false, code: result, id: id, overlay: overlay, pumps: 0 };
     return new steam.Client { driver: driver, appId: 0, initResult: -1 };
 }
 
 pub fn CheckLifecycle() {
-    let client = Fixture(0, 123, 0);
+    const client = Fixture(0, 123, 0);
     Assert(!client.IsReady());
     Assert(!client.RunCallbacks());
     AssertEq(client.OverlayStatus(), "not_initialized");
@@ -66,7 +66,7 @@ pub fn CheckLifecycle() {
 }
 
 pub fn CheckWrongApp() {
-    let client = Fixture(0, 123, 0);
+    const client = Fixture(0, 123, 0);
     AssertEq(client.Initialize(124), "app_id_mismatch");
     Assert(!client.RunCallbacks());
     Assert(!client.Shutdown());
@@ -75,18 +75,18 @@ pub fn CheckWrongApp() {
 }
 
 pub fn CheckMissingUtils() {
-    let client = Fixture(0, -1, 0);
+    const client = Fixture(0, -1, 0);
     AssertEq(client.Initialize(123), "utils_unavailable");
     AssertEq(client.Initialize(123), "utils_unavailable");
     Assert(!client.IsReady());
-    let other = Fixture(0, 123, -1);
+    const other = Fixture(0, 123, -1);
     AssertEq(other.Initialize(123), "ok");
     AssertEq(other.OverlayStatus(), "utils_unavailable");
     Assert(other.Shutdown());
 }
 
 pub fn CheckInitFailure() {
-    let client = Fixture(2, 123, 0);
+    const client = Fixture(2, 123, 0);
     AssertEq(client.Initialize(123), "init_failed");
     AssertEq(client.initResult, 2);
     AssertEq(client.appId, 0);
@@ -96,7 +96,7 @@ pub fn CheckInitFailure() {
 }
 
 pub fn CheckAppIdRange() {
-    let client = Fixture(0, 4294967295, 1);
+    const client = Fixture(0, 4294967295, 1);
     AssertEq(client.Initialize(-1), "invalid_app_id");
     AssertEq(client.Initialize(0), "invalid_app_id");
     AssertEq(client.Initialize(4294967296), "invalid_app_id");
@@ -107,7 +107,7 @@ pub fn CheckAppIdRange() {
 }
 
 pub fn CheckDesktopGuard() {
-    let client = desktop.NewClient();
+    const client = desktop.NewClient();
     AssertEq(client.Initialize(0), "invalid_app_id");
     AssertEq(client.initResult, -1);
     Assert(!client.IsReady());
