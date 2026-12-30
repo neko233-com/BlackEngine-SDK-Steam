@@ -104,6 +104,8 @@ $env:CWANG = '1'
 
 真实 Steam 连通仅在本机具备授权库与登录环境时执行；把 `BE_EXPECTED_APP_ID` 设为游戏十进制 AppID 后跑 `examples/Probe`。未执行前不要把真实接入标为已验证。
 
+离线 FFI 绑定验证（无需 Valve 二进制）：游戏仓库 `be.ps1 -Action SteamNative` 会用 `BlackEngine/Tests/fake-steam-api.c` 现场编一个测试替身 `steam_api64.dll`（仅构建输出），再本机 AOT 编译并运行本仓库 `examples/Probe/Main.wang`（`$env:CWANG='1'`、DLL 放到探针 exe 同目录），期望输出 `appId=480 overlay=enabled` 且退出码 0。
+
 ## 商店资料 Skill
 
 `skills/steam-store/SKILL.md` 封装 Steam 商店全套资料工作流：资产尺寸清单、文案/系统需求/标签模板、成就与云配置、截图/胶囊图审计、以及游戏仓库内的 `SteamStore/` 目录约定。
