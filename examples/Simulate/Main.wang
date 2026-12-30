@@ -1,0 +1,27 @@
+import "../../src/Lib.wang" as Desktop;
+
+@Version("1")
+
+// Deterministic offline Steam SDK simulation: achievements, int stats, cloud
+// files, rich presence, overlay and shutdown lifecycle. No DLL, no network.
+fn main() {
+    const client = Desktop.NewMockClient(480);
+    Io.Println("before init ready=" + ToString(client.IsReady()) + " unlock=" + ToString(client.UnlockAchievement("ACH_FIRST_COIN")));
+    const status = client.Initialize(480);
+    if (status != "ok") { Panic("mock init failed: " + status); }
+    Io.Println("init=" + status + " appId=" + ToString(client.appId) + " overlay=" + client.OverlayStatus());
+
+    if (!client.UnlockAchievement("ACH_FIRST_COIN")) { Panic("unlock failed"); }
+    if (!client.IsAchievementUnlocked("ACH_FIRST_COIN")) { Panic("achievement missing"); }
+    if (!client.SetStatInt("typed_keys", 42) || client.GetStatInt("typed_keys") != 42) { Panic("stat failed"); }
+    if (!client.StoreStats()) { Panic("store stats failed"); }
+
+    if (!client.WriteCloudFile("save.txt", "coins=42")) { Panic("cloud write failed"); }
+    if (client.ReadCloudFile("save.txt") != "coins=42") { Panic("cloud read failed"); }
+    if (!client.SetRichPresence("status", "idle")) { Panic("presence failed"); }
+    client.OpenOverlay("achievements");
+    if (!client.RunCallbacks()) { Panic("callbacks failed"); }
+    if (!client.Shutdown()) { Panic("shutdown failed"); }
+    if (client.UnlockAchievement("ACH_AFTER")) { Panic("shutdown client not inert"); }
+    Io.Println("PASS: Steam mock simulation (achievement, stat, cloud, presence, overlay, shutdown)");
+}

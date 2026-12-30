@@ -1,4 +1,4 @@
-import steam;
+import Steam;
 
 @Version("1")
 
@@ -21,7 +21,7 @@ fn main() -> int32 {
         Io.Println("Expected a decimal Steam App ID.");
         return 2;
     }
-    const client = steam.NewClient();
+    const client = Steam.NewClient();
     const result = client.Initialize(AppId(args.Get(0)));
     if (result != "ok") {
         Io.Println(result + " initResult=" + ToString(client.initResult));
