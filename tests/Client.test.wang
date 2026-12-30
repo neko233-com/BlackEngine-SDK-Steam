@@ -1,21 +1,24 @@
-import "Cases.wang" as cases;
+import "Cases.wang" as TestCases;
 
 @Version("1")
 
 @Test
-fn Lifecycle() { cases.CheckLifecycle(); }
+fn Lifecycle() { TestCases.CheckLifecycle(); }
 
 @Test
-fn WrongApp() { cases.CheckWrongApp(); }
+fn WrongApp() { TestCases.CheckWrongApp(); }
 
 @Test
-fn MissingUtils() { cases.CheckMissingUtils(); }
+fn MissingUtils() { TestCases.CheckMissingUtils(); }
 
 @Test
-fn InitFailure() { cases.CheckInitFailure(); }
+fn InitFailure() { TestCases.CheckInitFailure(); }
 
 @Test
-fn AppIdRange() { cases.CheckAppIdRange(); }
+fn AppIdRange() { TestCases.CheckAppIdRange(); }
 
 @Test
-fn DesktopGuard() { cases.CheckDesktopGuard(); }
+fn DesktopGuard() { TestCases.CheckDesktopGuard(); }
+
+@Test
+fn MockFeatures() { TestCases.CheckMockFeatures(); }

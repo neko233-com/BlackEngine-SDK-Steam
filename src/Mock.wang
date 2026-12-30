@@ -1,0 +1,115 @@
+// Deterministic in-process Steam driver for simulation and automated tests.
+// It never loads a library, never touches the network and never talks to Steam.
+import "Client.wang" as Client;
+
+@Version("1")
+
+pub class Mock implements Client.Driver {
+    active: bool;
+    code: int32;
+    id: int64;
+    overlay: int64;
+    pumps: int64;
+    stored: int64;
+    overlayLog: List<string>;
+    achievements: Map<string, bool>;
+    statsInt: Map<string, int64>;
+    files: Map<string, string>;
+    presence: Map<string, string>;
+
+    fn InitFlat() -> int32 {
+        self.active = self.code == 0;
+        return self.code;
+    }
+    fn ReadAppId() -> int64 {
+        if (!self.active) { return -1; }
+        return self.id;
+    }
+    fn OverlayEnabled() -> int64 {
+        if (!self.active) { return -1; }
+        return self.overlay;
+    }
+    fn Pump() {
+        if (self.active) { self.pumps += 1; }
+    }
+    fn Stop() {
+        self.active = false;
+        self.pumps = 0;
+    }
+    fn SetAchievement(name: string) -> bool {
+        if (!self.active) { return false; }
+        self.achievements.Set(name, true);
+        return true;
+    }
+    fn GetAchievement(name: string) -> bool {
+        if (!self.active) { return false; }
+        return self.achievements.GetOr(name, false);
+    }
+    fn SetStatInt(name: string, value: int64) -> bool {
+        if (!self.active) { return false; }
+        self.statsInt.Set(name, value);
+        return true;
+    }
+    fn GetStatInt(name: string) -> int64 {
+        if (!self.active) { return 0; }
+        return self.statsInt.GetOr(name, 0);
+    }
+    fn StoreStats() -> bool {
+        if (!self.active) { return false; }
+        self.stored += 1;
+        return true;
+    }
+    fn FileWrite(name: string, data: string) -> bool {
+        if (!self.active) { return false; }
+        self.files.Set(name, data);
+        return true;
+    }
+    fn FileRead(name: string) -> string {
+        if (!self.active) { return ""; }
+        return self.files.GetOr(name, "");
+    }
+    fn FileExists(name: string) -> bool {
+        if (!self.active) { return false; }
+        return self.files.Has(name);
+    }
+    fn FileDelete(name: string) -> bool {
+        if (!self.active) { return false; }
+        if (!self.files.Has(name)) { return false; }
+        self.files.Remove(name);
+        return true;
+    }
+    fn SetRichPresence(key: string, value: string) -> bool {
+        if (!self.active) { return false; }
+        self.presence.Set(key, value);
+        return true;
+    }
+    fn ClearRichPresence() {
+        if (self.active) { self.presence.Clear(); }
+    }
+    fn ActivateOverlay(dialog: string) {
+        if (self.active) { self.overlayLog.Push("dialog:" + dialog); }
+    }
+    fn ActivateOverlayUrl(url: string) {
+        if (self.active) { self.overlayLog.Push("url:" + url); }
+    }
+}
+
+pub fn NewMockDriver(expectedAppId: int64) -> Mock {
+    return new Mock {
+        active: false,
+        code: 0,
+        id: expectedAppId,
+        overlay: 1,
+        pumps: 0,
+        stored: 0,
+        overlayLog: List.New(),
+        achievements: Map.New(),
+        statsInt: Map.New(),
+        files: Map.New(),
+        presence: Map.New()
+    };
+}
+
+pub fn NewClient(expectedAppId: int64) -> Client.Client {
+    return new Client.Client { driver: NewMockDriver(expectedAppId), appId: 0, initResult: -1 };
+}

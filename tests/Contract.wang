@@ -1,13 +1,14 @@
-import "Cases.wang" as cases;
+import "Cases.wang" as TestCases;
 
 @Version("1")
 
 fn main() {
-    cases.CheckLifecycle();
-    cases.CheckWrongApp();
-    cases.CheckMissingUtils();
-    cases.CheckInitFailure();
-    cases.CheckAppIdRange();
-    cases.CheckDesktopGuard();
-    Io.Println("Steam client contract passed (5 recorder scenarios, 1 desktop guard)");
+    TestCases.CheckLifecycle();
+    TestCases.CheckWrongApp();
+    TestCases.CheckMissingUtils();
+    TestCases.CheckInitFailure();
+    TestCases.CheckAppIdRange();
+    TestCases.CheckDesktopGuard();
+    TestCases.CheckMockFeatures();
+    Io.Println("Steam client contract passed (6 recorder scenarios, 1 desktop guard, 1 mock simulation)");
 }

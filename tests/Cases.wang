@@ -1,11 +1,12 @@
-import "../src/Lib.wang" as desktop;
-import "../src/Client.wang" as steam;
+import "../src/Lib.wang" as Desktop;
+import "../src/Client.wang" as Steam;
+import "../src/Mock.wang" as MockBackend;
 
 @Version("1")
 
 // A strict recorder. An unsolicited pump, double init or duplicate shutdown
 // fails immediately. Retrying a rejected session proves cleanup happened.
-class Recorder implements steam.Driver {
+class Recorder implements Steam.Driver {
     active: bool;
     code: int32;
     id: int64;
@@ -35,11 +36,24 @@ class Recorder implements steam.Driver {
         self.active = false;
         self.pumps = 0;
     }
+    fn SetAchievement(name: string) -> bool { Assert(self.active); return name.Len() > 0; }
+    fn GetAchievement(name: string) -> bool { Assert(self.active); return false; }
+    fn SetStatInt(name: string, value: int64) -> bool { Assert(self.active); return name.Len() > 0; }
+    fn GetStatInt(name: string) -> int64 { Assert(self.active); return 0; }
+    fn StoreStats() -> bool { Assert(self.active); return true; }
+    fn FileWrite(name: string, data: string) -> bool { Assert(self.active); return false; }
+    fn FileRead(name: string) -> string { Assert(self.active); return ""; }
+    fn FileExists(name: string) -> bool { Assert(self.active); return false; }
+    fn FileDelete(name: string) -> bool { Assert(self.active); return false; }
+    fn SetRichPresence(key: string, value: string) -> bool { Assert(self.active); return false; }
+    fn ClearRichPresence() { Assert(self.active); }
+    fn ActivateOverlay(dialog: string) { Assert(self.active); }
+    fn ActivateOverlayUrl(url: string) { Assert(self.active); }
 }
 
-fn Fixture(result: int32, id: int64, overlay: int64) -> steam.Client {
+fn Fixture(result: int32, id: int64, overlay: int64) -> Steam.Client {
     const driver = new Recorder { active: false, code: result, id: id, overlay: overlay, pumps: 0 };
-    return new steam.Client { driver: driver, appId: 0, initResult: -1 };
+    return new Steam.Client { driver: driver, appId: 0, initResult: -1 };
 }
 
 pub fn CheckLifecycle() {
@@ -75,14 +89,16 @@ pub fn CheckWrongApp() {
 }
 
 pub fn CheckMissingUtils() {
-    const client = Fixture(0, -1, 0);
-    AssertEq(client.Initialize(123), "utils_unavailable");
-    AssertEq(client.Initialize(123), "utils_unavailable");
-    Assert(!client.IsReady());
-    const other = Fixture(0, 123, -1);
-    AssertEq(other.Initialize(123), "ok");
-    AssertEq(other.OverlayStatus(), "utils_unavailable");
-    Assert(other.Shutdown());
+    const client = Fixture(0, 123, -1);
+    AssertEq(client.Initialize(123), "ok");
+    AssertEq(client.OverlayStatus(), "utils_unavailable");
+    Assert(client.Shutdown());
+    const broken = Fixture(0, -1, 0);
+    AssertEq(broken.Initialize(123), "utils_unavailable");
+    AssertEq(broken.Initialize(123), "utils_unavailable");
+    Assert(!broken.IsReady());
+    Assert(!broken.RunCallbacks());
+    Assert(!broken.Shutdown());
 }
 
 pub fn CheckInitFailure() {
@@ -107,11 +123,81 @@ pub fn CheckAppIdRange() {
 }
 
 pub fn CheckDesktopGuard() {
-    const client = desktop.NewClient();
+    const client = Desktop.NewClient();
     AssertEq(client.Initialize(0), "invalid_app_id");
     AssertEq(client.initResult, -1);
     Assert(!client.IsReady());
     AssertEq(client.OverlayStatus(), "not_initialized");
     Assert(!client.RunCallbacks());
     Assert(!client.Shutdown());
+}
+
+// Deterministic simulation of achievements, stats, cloud files, rich presence
+// and overlay without any Steam library or network access.
+pub fn CheckMockFeatures() {
+    const driver = MockBackend.NewMockDriver(123);
+    const client = new Steam.Client { driver: driver, appId: 0, initResult: -1 };
+
+    // Disabled before Initialize: every feature is a safe no-op.
+    Assert(!client.UnlockAchievement("ach_first"));
+    Assert(!client.IsAchievementUnlocked("ach_first"));
+    Assert(!client.SetStatInt("typed_keys", 1));
+    AssertEq(client.GetStatInt("typed_keys"), 0);
+    Assert(!client.StoreStats());
+    Assert(!client.WriteCloudFile("save.json", "x"));
+    AssertEq(client.ReadCloudFile("save.json"), "");
+    Assert(!client.CloudFileExists("save.json"));
+    Assert(!client.DeleteCloudFile("save.json"));
+    Assert(!client.SetRichPresence("status", "idle"));
+    AssertEq(driver.pumps, 0);
+    AssertEq(driver.stored, 0);
+
+    AssertEq(client.Initialize(123), "ok");
+    AssertEq(client.OverlayStatus(), "enabled");
+
+    Assert(client.UnlockAchievement("ach_first"));
+    Assert(client.IsAchievementUnlocked("ach_first"));
+    Assert(!client.IsAchievementUnlocked("ach_missing"));
+    AssertEq(driver.stored, 1);
+
+    Assert(client.SetStatInt("typed_keys", 42));
+    AssertEq(client.GetStatInt("typed_keys"), 42);
+    Assert(client.SetStatInt("typed_keys", 43));
+    AssertEq(client.GetStatInt("typed_keys"), 43);
+    Assert(client.StoreStats());
+    AssertEq(driver.stored, 2);
+
+    Assert(client.WriteCloudFile("save.json", "coins=7"));
+    Assert(client.CloudFileExists("save.json"));
+    AssertEq(client.ReadCloudFile("save.json"), "coins=7");
+    Assert(client.WriteCloudFile("save.json", "coins=8"));
+    AssertEq(client.ReadCloudFile("save.json"), "coins=8");
+    Assert(client.DeleteCloudFile("save.json"));
+    Assert(!client.CloudFileExists("save.json"));
+    AssertEq(client.ReadCloudFile("save.json"), "");
+
+    Assert(client.SetRichPresence("status", "idle"));
+    Assert(client.SetRichPresence("coins", "100"));
+    AssertEq(driver.presence.GetOr("status", ""), "idle");
+    AssertEq(driver.presence.Len(), 2);
+    client.ClearRichPresence();
+    AssertEq(driver.presence.Len(), 0);
+
+    client.OpenOverlay("achievements");
+    client.OpenOverlayUrl("https://store.steampowered.com/app/123");
+    AssertEq(driver.overlayLog.Len(), 2);
+    AssertEq(driver.overlayLog.Get(0), "dialog:achievements");
+    AssertEq(driver.overlayLog.Get(1), "url:https://store.steampowered.com/app/123");
+
+    Assert(client.RunCallbacks());
+    AssertEq(driver.pumps, 1);
+
+    Assert(client.Shutdown());
+    // After Shutdown the session is disabled again; simulation state persists.
+    Assert(!client.UnlockAchievement("ach_after"));
+    Assert(!client.CloudFileExists("save.json"));
+    Assert(!client.WriteCloudFile("save.json", "x"));
+    AssertEq(client.Initialize(123), "ok");
+    AssertEq(client.ReadCloudFile("save.json"), "");
+    Assert(client.Shutdown());
 }

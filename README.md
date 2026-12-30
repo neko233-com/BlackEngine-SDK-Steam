@@ -1,83 +1,115 @@
 # BlackEngine-SDK-Steam
 
-可选的 Wang 桌面客户端库，使用 [Steamworks Flat API](https://partner.steamgames.com/doc/sdk/api) 初始化客户端、核对当前游戏的 App ID、查询 Overlay 能力、泵送回调和退出。引擎本体无需依赖这个包。代码不分发 Valve 二进制，不使用离线模型兜底。
+可选的 Wang 桌面客户端库，使用 [Steamworks Flat API](https://partner.steamgames.com/doc/sdk/api) 初始化客户端、核对当前游戏的 App ID、查询 Overlay、泵送回调和退出，并提供成就、整型统计、云文件、Rich Presence 与 Overlay 打开能力。引擎本体无需依赖这个包。代码不分发 Valve 二进制，也不以离线模型冒充真实 Steam 连接。
 
-**验证状态**　macOS 已跑过 6 个契约场景、独立消费工程编译和缺库失败。未用已授权游戏连通 Steam，Windows、Linux 未上机。当前未实现回调订阅、成就写入、排行榜、云存档、服务器和自动重启。
+**验证状态（2026-12-31，Wang 1.0.11）**
+
+- 解释器：`wang test tests/Client.test.wang --strict` → 7/7 通过（含 `MockFeatures`）。
+- 原生：`$env:CWANG='1'; wang test tests/Client.test.wang --strict --native` → 7/7 通过。
+- 原生契约：`wang build-bin tests/Contract.wang --backend native --no-plugins -o build/contract` → 运行输出 `Steam client contract passed (6 recorder scenarios, 1 desktop guard, 1 mock simulation)`。
+- 真实 Steam 客户端连通**未验证**（本机无授权 `steam_api64.dll` 与登录环境）；Windows/macOS/Linux FFI 访问器名按 Steamworks Flat API 命名，首次实连需对照所用 SDK 头文件确认 `SteamUtils_v010`、`SteamUserStats_v012`、`SteamRemoteStorage_v016`、`SteamFriends_v017`。
 
 ## 接入游戏
 
-在同目录下的游戏工程 `wang.toml` 声明本地依赖。此仓库尚无发布标签。
-
 ```toml
 [dependencies]
-steam = { path = "../BlackEngine-SDK-Steam" }
+Steam = { path = "../BlackEngine-SDK-Steam" }
 ```
 
-游戏进程只持有一个 Client，由主线程管理。每个实例只防范自身的重复初始化。不要直接改写字段或调用底层 driver。保持 Steam 调用在渲染或宿主循环，避免 Steam 状态影响固定 tick 模拟。
+游戏进程只持有一个 Client，由主线程管理。真实游戏应在启动时按需初始化，每帧调用 `RunCallbacks()`，退出前 `Shutdown()`。默认不在启动时初始化 Steam。
 
 ```wang
-import steam;
+import Steam;
 
 @Version("1")
 
 fn Probe(expectedAppId: int64) -> string {
-    let client = steam.NewClient();
-    let status = client.Initialize(expectedAppId);
+    const client = Steam.NewClient();
+    const status = client.Initialize(expectedAppId);
     if (status != "ok") { return status; }
+    client.UnlockAchievement("ACH_FIRST_COIN");
+    client.SetStatInt("typed_keys", 1);
+    client.StoreStats();
+    client.WriteCloudFile("save.txt", "coins=1");
+    client.SetRichPresence("status", "idle");
     client.RunCallbacks();
-    let overlay = client.OverlayStatus();
+    const overlay = client.OverlayStatus();
     client.Shutdown();
     return overlay;
 }
 ```
 
-完整工程见 [examples/Probe](examples/Probe/Main.wang)。真实游戏应在启动时初始化，每帧调用 `RunCallbacks()`，退出前调用一次 `Shutdown()`。客户端的生命周期和启动条件见 [Valve 文档](https://partner.steamgames.com/doc/api/steam_api)。
+完整工程见 [examples/Probe](examples/Probe/Main.wang)。启动条件与限制见 [Valve 文档](https://partner.steamgames.com/doc/api/steam_api)。
 
 ### 本机前提
 
-使用自己获授权的 SDK 和游戏 App ID。检查本地 SDK 头文件是否具备 `SteamAPI_InitFlat` 和 [ISteamUtils v010 导出](https://github.com/ValveSoftware/source-sdk-2013/blob/master/src/public/steam/steam_api_flat.h)。客户端与游戏使用相同系统用户，Steam 登录账号应拥有游戏。仅在开发时按 Valve 指引在游戏运行目录提供 `steam_appid.txt`。发布时移除该文件。
+使用自己获授权的 SDK 和游戏 App ID。仅开发时按 Valve 指引在运行目录提供 `steam_appid.txt`，发布时移除。库按宿主选择加载名称：
 
-| 桌面平台 | 宿主加载名称 |
+| 平台 | 动态库 |
 | --- | --- |
 | Windows x64 | `steam_api64.dll` |
 | macOS | `libsteam_api.dylib` |
 | Linux x64 | `libsteam_api.so` |
 
-将架构匹配的库置于游戏宿主受信的动态库搜索路径。仅在可信目录运行。缺库或缺少必需导出会由 Wang FFI 报错终止进程。可选模块应在构建或启动配置中显式启用，禁用时跳过初始化。
+缺库或缺少必需导出会由 Wang FFI 报错；游戏宿主必须隔离该异常并回退到本地模式（见游戏内 `SDKHelper233`）。
 
-## API 契约
+## API
 
 | 接口 | 结果 |
 | --- | --- |
-| `steam.NewClient()` | 根据当前宿主选择适配器。非桌面系统显式报错。构造时不加载 SDK |
-| `Initialize(expectedAppId)` | 校验非零 uint32 范围 1 至 4294967295，调用 `SteamAPI_InitFlat`，使用 [GetAppID](https://partner.steamgames.com/doc/api/ISteamUtils#GetAppID) 核对实际 ID。成功返回 `ok` |
-| `IsReady()` 和 `appId` | 仅核对成功后就绪，未就绪时 ID 为 0 |
-| `initResult` | 最近一次初始化的原始结果，未调用为 -1。0 成功、1 通用失败、2 无客户端、3 版本不匹配，详见 [初始化声明](https://github.com/rlabrecque/Steamworks.NET/blob/master/CodeGen/steam/steam_api.h) |
-| `RunCallbacks()` | 已调用 `SteamAPI_RunCallbacks` 返回 true。未就绪返回 false |
-| `OverlayStatus()` | `enabled`、`disabled`、`not_initialized`、`utils_unavailable`。查询的是功能可用性，无法判断窗口是否可见 |
-| `Shutdown()` | 仅首次关闭就绪会话时返回 true。后续调用返回 false，允许重新初始化 |
+| `Steam.NewClient()` | 按当前平台选择真实适配器，构造时不加载 SDK；非桌面平台 Panic |
+| `Steam.NewMockClient(expectedAppId)` | 确定性内存模拟客户端，不加载任何 DLL、不访问网络 |
+| `Initialize(expectedAppId)` | 校验 1..4294967295，调用 `SteamAPI_InitFlat` 并用 `GetAppID` 核对。成功 `ok`；其它：`already_initialized` `invalid_app_id` `init_failed` `utils_unavailable` `app_id_mismatch` |
+| `IsReady()` / `appId` / `initResult` | 仅核对成功后 `IsReady` 为 true；`initResult` 原始值 -1 未调用、0 成功、1 失败、2 无客户端、3 版本不匹配 |
+| `RunCallbacks()` | 已调用 `SteamAPI_RunCallbacks` 返回 true；未就绪为 false |
+| `OverlayStatus()` | `enabled` `disabled` `not_initialized` `utils_unavailable` |
+| `Shutdown()` | 仅关闭就绪会话时返回 true，之后可重新 Initialize |
+| `UnlockAchievement(apiName)` | 写成就并 `StoreStats`，两步都成功才 true |
+| `IsAchievementUnlocked(apiName)` | 查询成就是否达成 |
+| `SetStatInt(name, value)` / `GetStatInt(name)` / `StoreStats()` | 32 位整型统计；浮点统计暂未提供 |
+| `WriteCloudFile(name, data)` / `ReadCloudFile(name)` / `CloudFileExists(name)` / `DeleteCloudFile(name)` | 云文件（UTF-8 文本，经 `ISteamRemoteStorage`） |
+| `SetRichPresence(key, value)` / `ClearRichPresence()` | 富状态 |
+| `OpenOverlay(dialog)` / `OpenOverlayUrl(url)` | 打开 Overlay 页面（如 `achievements`） |
+| `shutdown` 后 | 所有功能调用变为安全 no-op / 空串 / false / 0 |
 
-`invalid_app_id` 不触发 FFI。`already_initialized` 保留已有会话。`init_failed` 应读取 `initResult`。初始化后发现 `utils_unavailable` 或 `app_id_mismatch` 时已自动关闭会话，可在修复配置后重试。传入 ID 仅用于验证，库不会替游戏设置或切换 Steam App ID。
+`invalid_app_id` 不触发 FFI；`already_initialized` 保留已有会话；初始化后发现 `utils_unavailable` 或 `app_id_mismatch` 时自动关闭会话，可修复后重试。
+
+### 模拟验证（推荐）
+
+```wang
+import "../src/Lib.wang" as Desktop;
+
+const mock = Desktop.NewMockClient(480);
+const status = mock.Initialize(480);        // "ok"
+mock.UnlockAchievement("ACH_FIRST_COIN");   // 模拟成就 + 持久化统计调用
+mock.WriteCloudFile("save.txt", "coins=7");
+mock.RunCallbacks();
+mock.Shutdown();
+```
+
+`src/Mock.wang` 的 `Mock` 实现完整 `Client.Driver` 契约：未初始化时全部 no-op；`RunCallbacks` 计数、`StoreStats` 计数、成就/统计/云文件/富状态/Overlay 日志都可在测试中检查；`Shutdown` 后失活且重新 `Initialize` 后数据为空状态（重新模拟新会话）。
 
 ## 本地验证
 
-在此仓库运行。假定同级有 BlackEngine 与 wang。测试驱动只在 tests 目录内，五个场景验证状态机和调用次序，第六个场景验证真实桌面入口拒绝无效 App ID。
+在仓库根目录（`wang` 为 Wang 1.0.11）：
 
 ```powershell
-. ../BlackEngine/scripts/guard.ps1
-$w = Get-Wang
-Invoke-BeProcess $w @('test','tests/Client.test.wang','--strict') 60
-Invoke-BeProcess $w @('test','tests/Client.test.wang','--strict','--native') 60
-Invoke-BeProcess $w @('build-bin','tests/Contract.wang','--backend','native','--no-plugins','-o','build/contract') 90
-$name = if ($IsWindows) { 'blackengine-sdk-steam.exe' } else { 'blackengine-sdk-steam' }
-Invoke-BeProcess (Resolve-Path "build/contract/$name").Path @() 20
-Invoke-BeProcess $w @('check','examples/Probe') 30
-Invoke-BeProcess $w @('build-bin','examples/Probe','--backend','native','--no-plugins','-o','build/probe') 90
+$wang = 'path\to\wang.exe'
+& $wang test tests/Client.test.wang --strict
+$env:CWANG = '1'
+& $wang test tests/Client.test.wang --strict --native
+& $wang build-bin tests/Contract.wang --backend native --no-plugins -o build/contract
+& .\build\contract\blackengine-sdk-steam.exe
 ```
 
-有授权库和本机开发环境后，沿用变量执行下列实连命令。先把环境变量 `BE_EXPECTED_APP_ID` 配置为该游戏的十进制 ID。成功应打印同一 App ID 和 Overlay 状态并返回 0。缺库、错配、初始化失败或参数错误应非零退出。
+真实 Steam 连通仅在本机具备授权库与登录环境时执行；把 `BE_EXPECTED_APP_ID` 设为游戏十进制 AppID 后跑 `examples/Probe`。未执行前不要把真实接入标为已验证。
 
-```powershell
-$name = if ($IsWindows) { 'steam-probe.exe' } else { 'steam-probe' }
-Invoke-BeProcess (Resolve-Path "build/probe/$name").Path @($env:BE_EXPECTED_APP_ID) 30
-```
+## 商店资料 Skill
+
+`skills/steam-store/SKILL.md` 封装 Steam 商店全套资料工作流：资产尺寸清单、文案/系统需求/标签模板、成就与云配置、截图/胶囊图审计、以及游戏仓库内的 `SteamStore/` 目录约定。
+
+## 已知限制
+
+- 不支持回调订阅/事件（Steam callbacks 仅泵送）、排行榜、UGC/Workshop、远程存储配额查询、浮点统计。
+- 访问器版本号随 Steamworks SDK 版本变化，实连失败时先对照 `steam_api_flat.h`。
+- `NewClient()` 在真实适配器上首次调用 FFI 才加载动态库；缺库可能抛错，调用方需 `try` 隔离。

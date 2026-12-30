@@ -1,16 +1,24 @@
-import "Client.wang" as session;
-import "MacOS.wang" as mac;
-import "Linux.wang" as linux;
-import "Windows.wang" as windows;
+import "Client.wang" as Session;
+import "MacOS.wang" as MacOS;
+import "Linux.wang" as Linux;
+import "Windows.wang" as Windows;
+import "Mock.wang" as MockBackend;
 
 @Version("1")
 
-pub fn NewClient() -> session.Client {
+// Real desktop client. Nothing is loaded or initialized until Initialize(appId) is called.
+pub fn NewClient() -> Session.Client {
     const platform = Json.AsString(Json.Get(Sys.OsPlatform(), "value"));
-    if (platform == "macos") { return mac.NewClient(); }
-    if (platform == "windows") { return windows.NewClient(); }
+    if (platform == "macos") { return MacOS.NewClient(); }
+    if (platform == "windows") { return Windows.NewClient(); }
     if (platform != "linux") {
         Panic("platform: backend Steam not available in this build: " + platform);
     }
-    return linux.NewClient();
+    return Linux.NewClient();
+}
+
+// Deterministic in-process Steam driver for simulation and automated tests.
+// No DLL, no network, no Steam client.
+pub fn NewMockClient(expectedAppId: int64) -> Session.Client {
+    return MockBackend.NewClient(expectedAppId);
 }

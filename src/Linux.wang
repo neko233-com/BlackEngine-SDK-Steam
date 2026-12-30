@@ -1,4 +1,4 @@
-import "Client.wang" as steam;
+import "Client.wang" as Steam;
 
 extern "libsteam_api.so" {
     fn SteamAPI_InitFlat(errorMessage: ptr) -> int32;
@@ -7,10 +7,27 @@ extern "libsteam_api.so" {
     fn SteamAPI_ISteamUtils_IsOverlayEnabled(utils: ptr) -> uint8;
     fn SteamAPI_RunCallbacks();
     fn SteamAPI_Shutdown();
+    fn SteamAPI_SteamUserStats_v012() -> ptr;
+    fn SteamAPI_ISteamUserStats_SetAchievement(stats: ptr, name: ptr) -> uint8;
+    fn SteamAPI_ISteamUserStats_GetAchievement(stats: ptr, name: ptr, achieved: ptr) -> uint8;
+    fn SteamAPI_ISteamUserStats_SetStatInt32(stats: ptr, name: ptr, value: int32) -> uint8;
+    fn SteamAPI_ISteamUserStats_GetStatInt32(stats: ptr, name: ptr, value: ptr) -> uint8;
+    fn SteamAPI_ISteamUserStats_StoreStats(stats: ptr) -> uint8;
+    fn SteamAPI_SteamRemoteStorage_v016() -> ptr;
+    fn SteamAPI_ISteamRemoteStorage_FileWrite(storage: ptr, name: ptr, data: ptr, size: int32) -> uint8;
+    fn SteamAPI_ISteamRemoteStorage_FileRead(storage: ptr, name: ptr, data: ptr, size: int32) -> int32;
+    fn SteamAPI_ISteamRemoteStorage_FileExists(storage: ptr, name: ptr) -> uint8;
+    fn SteamAPI_ISteamRemoteStorage_FileDelete(storage: ptr, name: ptr) -> uint8;
+    fn SteamAPI_ISteamRemoteStorage_GetFileSize(storage: ptr, name: ptr) -> int32;
+    fn SteamAPI_SteamFriends_v017() -> ptr;
+    fn SteamAPI_ISteamFriends_SetRichPresence(friends: ptr, key: ptr, value: ptr) -> uint8;
+    fn SteamAPI_ISteamFriends_ClearRichPresence(friends: ptr);
+    fn SteamAPI_ISteamFriends_ActivateGameOverlay(friends: ptr, dialog: ptr);
+    fn SteamAPI_ISteamFriends_ActivateGameOverlayToWebPage(friends: ptr, url: ptr, mode: int32);
 }
 
 @Version("1")
-class Desktop implements steam.Driver {
+class Desktop implements Steam.Driver {
     fn InitFlat() -> int32 {
         return SteamAPI_InitFlat(Ptr.Null());
     }
@@ -28,8 +45,120 @@ class Desktop implements steam.Driver {
     }
     fn Pump() { SteamAPI_RunCallbacks(); }
     fn Stop() { SteamAPI_Shutdown(); }
+    fn SetAchievement(name: string) -> bool {
+        const stats = SteamAPI_SteamUserStats_v012();
+        if (Ptr.IsNull(stats)) { return false; }
+        const key = Ptr.ToCstr(name);
+        const ok = SteamAPI_ISteamUserStats_SetAchievement(stats, key) != 0;
+        Ptr.Free(key);
+        return ok;
+    }
+    fn GetAchievement(name: string) -> bool {
+        const stats = SteamAPI_SteamUserStats_v012();
+        if (Ptr.IsNull(stats)) { return false; }
+        const key = Ptr.ToCstr(name);
+        const out = Ptr.Alloc(1);
+        const ok = SteamAPI_ISteamUserStats_GetAchievement(stats, key, out) != 0;
+        const value = Ptr.LoadU8(out) != 0;
+        Ptr.Free(out);
+        Ptr.Free(key);
+        return ok && value;
+    }
+    fn SetStatInt(name: string, value: int64) -> bool {
+        const stats = SteamAPI_SteamUserStats_v012();
+        if (Ptr.IsNull(stats)) { return false; }
+        const key = Ptr.ToCstr(name);
+        const ok = SteamAPI_ISteamUserStats_SetStatInt32(stats, key, value as int32) != 0;
+        Ptr.Free(key);
+        return ok;
+    }
+    fn GetStatInt(name: string) -> int64 {
+        const stats = SteamAPI_SteamUserStats_v012();
+        if (Ptr.IsNull(stats)) { return 0; }
+        const key = Ptr.ToCstr(name);
+        const out = Ptr.Alloc(4);
+        const ok = SteamAPI_ISteamUserStats_GetStatInt32(stats, key, out) != 0;
+        const value = Ptr.LoadI32(out);
+        Ptr.Free(out);
+        Ptr.Free(key);
+        if (!ok) { return 0; }
+        return value;
+    }
+    fn StoreStats() -> bool {
+        const stats = SteamAPI_SteamUserStats_v012();
+        if (Ptr.IsNull(stats)) { return false; }
+        return SteamAPI_ISteamUserStats_StoreStats(stats) != 0;
+    }
+    fn FileWrite(name: string, data: string) -> bool {
+        const storage = SteamAPI_SteamRemoteStorage_v016();
+        if (Ptr.IsNull(storage)) { return false; }
+        const file = Ptr.ToCstr(name);
+        const body = Ptr.ToCstr(data);
+        const ok = SteamAPI_ISteamRemoteStorage_FileWrite(storage, file, body, data.Len() as int32) != 0;
+        Ptr.Free(body);
+        Ptr.Free(file);
+        return ok;
+    }
+    fn FileRead(name: string) -> string {
+        const storage = SteamAPI_SteamRemoteStorage_v016();
+        if (Ptr.IsNull(storage)) { return ""; }
+        const file = Ptr.ToCstr(name);
+        const size = SteamAPI_ISteamRemoteStorage_GetFileSize(storage, file);
+        if (size <= 0) { Ptr.Free(file); return ""; }
+        const buffer = Ptr.Alloc((size as int64) + 1);
+        const read = SteamAPI_ISteamRemoteStorage_FileRead(storage, file, buffer, size);
+        var text = "";
+        if (read > 0) { text = Ptr.ReadCstr(buffer); }
+        Ptr.Free(buffer);
+        Ptr.Free(file);
+        return text;
+    }
+    fn FileExists(name: string) -> bool {
+        const storage = SteamAPI_SteamRemoteStorage_v016();
+        if (Ptr.IsNull(storage)) { return false; }
+        const file = Ptr.ToCstr(name);
+        const ok = SteamAPI_ISteamRemoteStorage_FileExists(storage, file) != 0;
+        Ptr.Free(file);
+        return ok;
+    }
+    fn FileDelete(name: string) -> bool {
+        const storage = SteamAPI_SteamRemoteStorage_v016();
+        if (Ptr.IsNull(storage)) { return false; }
+        const file = Ptr.ToCstr(name);
+        const ok = SteamAPI_ISteamRemoteStorage_FileDelete(storage, file) != 0;
+        Ptr.Free(file);
+        return ok;
+    }
+    fn SetRichPresence(key: string, value: string) -> bool {
+        const friends = SteamAPI_SteamFriends_v017();
+        if (Ptr.IsNull(friends)) { return false; }
+        const k = Ptr.ToCstr(key);
+        const v = Ptr.ToCstr(value);
+        const ok = SteamAPI_ISteamFriends_SetRichPresence(friends, k, v) != 0;
+        Ptr.Free(v);
+        Ptr.Free(k);
+        return ok;
+    }
+    fn ClearRichPresence() {
+        const friends = SteamAPI_SteamFriends_v017();
+        if (!Ptr.IsNull(friends)) { SteamAPI_ISteamFriends_ClearRichPresence(friends); }
+    }
+    fn ActivateOverlay(dialog: string) {
+        const friends = SteamAPI_SteamFriends_v017();
+        if (Ptr.IsNull(friends)) { return; }
+        const d = Ptr.ToCstr(dialog);
+        SteamAPI_ISteamFriends_ActivateGameOverlay(friends, d);
+        Ptr.Free(d);
+    }
+    fn ActivateOverlayUrl(url: string) {
+        const friends = SteamAPI_SteamFriends_v017();
+        if (Ptr.IsNull(friends)) { return; }
+        const u = Ptr.ToCstr(url);
+        SteamAPI_ISteamFriends_ActivateGameOverlayToWebPage(friends, u, 0);
+        Ptr.Free(u);
+    }
 }
 
-pub fn NewClient() -> steam.Client {
-    return new steam.Client { driver: new Desktop {}, appId: 0, initResult: -1 };
+pub fn NewClient() -> Steam.Client {
+    return new Steam.Client { driver: new Desktop {}, appId: 0, initResult: -1 };
 }

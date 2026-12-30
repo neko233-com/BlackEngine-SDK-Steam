@@ -1,4 +1,6 @@
 // The caller owns a single Client on the game main thread.
+// Every optional feature is a no-op returning false/empty until Initialize succeeds,
+// so a game can ship with the Steam SDK compiled in and disabled at runtime.
 @Version("1")
 
 pub interface Driver {
@@ -7,6 +9,19 @@ pub interface Driver {
     fn OverlayEnabled() -> int64;
     fn Pump();
     fn Stop();
+    fn SetAchievement(name: string) -> bool;
+    fn GetAchievement(name: string) -> bool;
+    fn SetStatInt(name: string, value: int64) -> bool;
+    fn GetStatInt(name: string) -> int64;
+    fn StoreStats() -> bool;
+    fn FileWrite(name: string, data: string) -> bool;
+    fn FileRead(name: string) -> string;
+    fn FileExists(name: string) -> bool;
+    fn FileDelete(name: string) -> bool;
+    fn SetRichPresence(key: string, value: string) -> bool;
+    fn ClearRichPresence();
+    fn ActivateOverlay(dialog: string);
+    fn ActivateOverlayUrl(url: string);
 }
 
 pub class Client {
@@ -56,5 +71,79 @@ pub class Client {
         self.appId = 0;
         self.driver.Stop();
         return true;
+    }
+
+    // ---- Achievements ----
+
+    fn UnlockAchievement(name: string) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        if (!self.driver.SetAchievement(name)) { return false; }
+        return self.driver.StoreStats();
+    }
+
+    fn IsAchievementUnlocked(name: string) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        return self.driver.GetAchievement(name);
+    }
+
+    // ---- Stats ----
+
+    fn SetStatInt(name: string, value: int64) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        return self.driver.SetStatInt(name, value);
+    }
+
+    fn GetStatInt(name: string) -> int64 {
+        if (!self.IsReady() || name.Len() == 0) { return 0; }
+        return self.driver.GetStatInt(name);
+    }
+
+    fn StoreStats() -> bool {
+        if (!self.IsReady()) { return false; }
+        return self.driver.StoreStats();
+    }
+
+    // ---- Steam Cloud (text files, ASCII-safe byte length) ----
+
+    fn WriteCloudFile(name: string, data: string) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        return self.driver.FileWrite(name, data);
+    }
+
+    fn ReadCloudFile(name: string) -> string {
+        if (!self.IsReady() || name.Len() == 0) { return ""; }
+        return self.driver.FileRead(name);
+    }
+
+    fn CloudFileExists(name: string) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        return self.driver.FileExists(name);
+    }
+
+    fn DeleteCloudFile(name: string) -> bool {
+        if (!self.IsReady() || name.Len() == 0) { return false; }
+        return self.driver.FileDelete(name);
+    }
+
+    // ---- Rich Presence & Overlay ----
+
+    fn SetRichPresence(key: string, value: string) -> bool {
+        if (!self.IsReady() || key.Len() == 0) { return false; }
+        return self.driver.SetRichPresence(key, value);
+    }
+
+    fn ClearRichPresence() {
+        if (!self.IsReady()) { return; }
+        self.driver.ClearRichPresence();
+    }
+
+    fn OpenOverlay(dialog: string) {
+        if (!self.IsReady() || dialog.Len() == 0) { return; }
+        self.driver.ActivateOverlay(dialog);
+    }
+
+    fn OpenOverlayUrl(url: string) {
+        if (!self.IsReady() || url.Len() == 0) { return; }
+        self.driver.ActivateOverlayUrl(url);
     }
 }
