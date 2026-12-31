@@ -2,7 +2,7 @@
 
 可选的 Wang 桌面客户端库，使用 [Steamworks Flat API](https://partner.steamgames.com/doc/sdk/api) 初始化客户端、核对当前游戏的 App ID、查询 Overlay、泵送回调和退出，并提供成就、整型统计、云文件、Rich Presence 与 Overlay 打开能力。引擎本体无需依赖这个包。代码不分发 Valve 二进制，也不以离线模型冒充真实 Steam 连接。
 
-**验证状态（2026-12-31，Wang 1.0.11）**
+**验证状态（2026-12-31，本地 Wang 1.1.0 源码 63a5c2382，非官方标签构建）**
 
 - 解释器：`wang test tests/Client.test.wang --strict` → 7/7 通过（含 `MockFeatures`）。
 - 原生：`$env:CWANG='1'; wang test tests/Client.test.wang --strict --native` → 7/7 通过。
@@ -66,7 +66,7 @@ fn Probe(expectedAppId: int64) -> string {
 | `Shutdown()` | 仅关闭就绪会话时返回 true，之后可重新 Initialize |
 | `UnlockAchievement(apiName)` | 写成就并 `StoreStats`，两步都成功才 true |
 | `IsAchievementUnlocked(apiName)` | 查询成就是否达成 |
-| `SetStatInt(name, value)` / `GetStatInt(name)` / `StoreStats()` | 32 位整型统计；浮点统计暂未提供 |
+| `SetStatInt(name, value)` / `GetStatInt(name)` / `StoreStats()` | 32 位整型统计，越界返回 false 且不更改旧值；浮点统计暂未提供 |
 | `WriteCloudFile(name, data)` / `ReadCloudFile(name)` / `CloudFileExists(name)` / `DeleteCloudFile(name)` | 云文件（UTF-8 文本，经 `ISteamRemoteStorage`） |
 | `SetRichPresence(key, value)` / `ClearRichPresence()` | 富状态 |
 | `OpenOverlay(dialog)` / `OpenOverlayUrl(url)` | 打开 Overlay 页面（如 `achievements`） |
@@ -91,7 +91,7 @@ mock.Shutdown();
 
 ## 本地验证
 
-在仓库根目录（`wang` 为 Wang 1.0.11）：
+在仓库根目录（`wang` 为 Wang 1.1.0）：
 
 ```powershell
 $wang = 'path\to\wang.exe'

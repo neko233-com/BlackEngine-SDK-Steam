@@ -162,6 +162,9 @@ pub fn CheckMockFeatures() {
 
     Assert(client.SetStatInt("typed_keys", 42));
     AssertEq(client.GetStatInt("typed_keys"), 42);
+    Assert(!client.SetStatInt("typed_keys", 2147483648));
+    Assert(!client.SetStatInt("typed_keys", -2147483649));
+    AssertEq(client.GetStatInt("typed_keys"), 42);
     Assert(client.SetStatInt("typed_keys", 43));
     AssertEq(client.GetStatInt("typed_keys"), 43);
     Assert(client.StoreStats());

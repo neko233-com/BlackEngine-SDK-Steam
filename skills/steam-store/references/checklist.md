@@ -11,7 +11,7 @@
 - [ ] Feature checkboxes: only real features (Single-player, Steam Achievements, Steam Cloud, Steam Overlay after backend setup)
 - [ ] Genres and up to 20 tags
 - [ ] System requirements (minimum/recommended)
-- [ ] Content / age survey
+- [ ] Content / age survey, brand rights, generative AI disclosure, privacy review
 - [ ] Price & regional pricing (or Free to Play)
 - [ ] Support email, website and community links
 - [ ] Store page review approved
@@ -20,8 +20,9 @@
 - [ ] Main capsule 1232×706
 - [ ] Header capsule 920×430
 - [ ] Small capsule 462×174
-- [ ] Vertical capsule 374×448
+- [ ] Vertical capsule 748×896
 - [ ] Library capsule 600×900
+- [ ] Library header 920×430; no captions or marketing copy on screenshots
 - [ ] Library hero 3840×1240
 - [ ] Library logo 1280×720 transparent PNG
 - [ ] Community icon 184×184
@@ -31,7 +32,7 @@
 - [ ] Optional seasonal/dynamic capsules
 
 ## Steam features
-- [ ] Steam Cloud enabled (suggested root `save`)
+- [ ] Steam Cloud strategy verified: choose Remote Storage or Auto-Cloud per file, verify conflicts and offline restore
 - [ ] Achievements created in Steamworks (API names match `achievements.json`)
 - [ ] Stats created (`INT` only)
 - [ ] Achievement icons uploaded (256×256 color + gray)
