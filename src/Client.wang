@@ -90,6 +90,7 @@ pub class Client {
 
     fn SetStatInt(name: string, value: int64) -> bool {
         if (!self.IsReady() || name.Len() == 0) { return false; }
+        if (value < -2147483648 || value > 2147483647) { return false; }
         return self.driver.SetStatInt(name, value);
     }
 
